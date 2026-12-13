@@ -1,6 +1,6 @@
 # AblePlayer Changelog
 
-## 5.1.0 TBD
+## 5.1.0 December 13, 2026
 
 ### Features
 

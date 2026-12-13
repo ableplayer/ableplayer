@@ -1,4 +1,4 @@
-/*! ableplayer V5.1.0-beta2 - with DOMPurify included. Console logs enabled, for development */
+/*! ableplayer V5.1.0 - with DOMPurify included. Console logs enabled, for development */
 
 (function (global, factory) {
   typeof exports === 'object' && typeof module !== 'undefined' ? module.exports = factory(require('jquery')) :
@@ -2783,7 +2783,7 @@
   		this.useFixedSeekInterval = false; // will change to true if media has valid data-seek-interval attribute
   		if (seekInterval !== undefined && seekInterval !== "") {
   			if (/^[1-9][0-9]*$/.test(seekInterval)) { // must be a whole number greater than 0
-  				this.seekInterval = seekInterval;
+  				this.seekInterval = Number.parseFloat(seekInterval);
   				this.useFixedSeekInterval = true; // do not override with calculuation
   			}
   		}
