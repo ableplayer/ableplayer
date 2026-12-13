@@ -19,7 +19,7 @@
     "test:a11y": "playwright test"
   },
   "dependencies": {
-    "dompurify": "^3.2.6",
+    "dompurify": "^3.5.0",
     "dotenv": "^10.0.0",
     "jquery": "^3.5.0",
     "js-cookie": "^3.0.0",
