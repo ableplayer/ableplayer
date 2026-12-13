@@ -196,9 +196,10 @@ function addEventFunctions(AblePlayer) {
 			this.okToPlay = false;
 		}
 		this.refreshControls();
-		if (this.$focusedElement) {
+		if (this.focusedElement) {
+			console.log( this.focusedElement );
 			this.restoreFocus();
-			this.$focusedElement = null;
+			this.focusedElement = null;
 			this.activeMedia = null;
 		}
 	};
@@ -224,15 +225,16 @@ function addEventFunctions(AblePlayer) {
 		// but this function finds a match in the new player
 		// and places focus there
 
-		var classList, $mediaParent;
+		var classList, mediaParent;
 
-		if ( this.$focusedElement && null !== this.activeMedia ) {
-			$mediaParent = $( '#' + this.activeMedia ).closest( '.able' );
-			if ( (this.$focusedElement).attr('role') === 'button' ) {
-				classList = this.$focusedElement.attr("class").split(/\s+/);
-				$.each(classList, function(index, item) {
+		if ( this.focusedElement && null !== this.activeMedia ) {
+			mediaParent = document.getElementById(this.activeMedia).closest( '.able' );
+			if ( ( this.focusedElement.tagName === 'BUTTON' ) ) {
+				classList = this.focusedElement.getAttribute('class');
+				classList = ( typeof classList === 'string' ) ? classList.split(/\s+/) : [];
+				classList.forEach(function(item) {
 					if (item.substring(0,20) === 'able-button-handler-') {
-						$mediaParent.find('div.able-controller div.' + item).trigger('focus');
+						mediaParent.querySelector('div.able-controller .' + item).focus();
 					}
 				});
 			}
@@ -245,7 +247,7 @@ function addEventFunctions(AblePlayer) {
 		var thisObj = this;
 
 		// Handle seek bar events.
-		this.seekBar.seekbarDiv.on('startTracking', function (e) {
+		this.seekBar.$seekbarDiv.on('startTracking', function (e) {
 			thisObj.pausedBeforeTracking = thisObj.paused;
 			thisObj.pauseMedia();
 		}).on('tracking', function (e, position) {
@@ -272,7 +274,7 @@ function addEventFunctions(AblePlayer) {
 
 	AblePlayer.prototype.onClickPlayerButton = function (el) {
 		var whichButton, prefsPopup;
-		whichButton = this.getButtonNameFromClass($(el).attr('class'));
+		whichButton = this.getButtonNameFromClass(el.getAttribute('class'));
 		switch ( whichButton ) {
 			case 'play':
 				this.clickedPlay = true;
@@ -331,20 +333,20 @@ function addEventFunctions(AblePlayer) {
 				}
 				break;
 			case 'preferences':
-				if ($(el).attr('data-prefs-popup') === 'menu') {
+				if (el.dataset.prefsPopup === 'menu') {
 					this.handlePrefsClick();
 				} else {
 					this.showingPrefsDialog = true; // stopgap
 					this.closePopups();
-					prefsPopup = $(el).attr('data-prefs-popup');
+					prefsPopup = el.dataset.prefsPopup;
 					if (prefsPopup === 'keyboard') {
-						this.keyboardPrefsDialog.show();
+						this.showPrefsDialog('keyboard');
 					} else if (prefsPopup === 'captions') {
-						this.captionPrefsDialog.show();
+						this.showPrefsDialog('captions');
 					} else if (prefsPopup === 'descriptions') {
-						this.descPrefsDialog.show();
+						this.showPrefsDialog('descriptions');
 					} else if (prefsPopup === 'transcript') {
-						this.transcriptPrefsDialog.show();
+						this.showPrefsDialog('transcript');
 					}
 					this.showingPrefsDialog = false;
 				}
@@ -384,11 +386,10 @@ function addEventFunctions(AblePlayer) {
 		// that is likely to need supported keystrokes, including space
 		var activeElement = AblePlayer.getActiveDOMElement();
 
-		return ($(activeElement).prop('tagName') === 'INPUT') ? false : defaultReturn;
+		return (activeElement.tagName === 'INPUT') ? false : defaultReturn;
 	};
 
 	AblePlayer.prototype.onPlayerKeyPress = function (e) {
-
 		// handle keystrokes (using DHTML Style Guide recommended key combinations)
 		// https://web.archive.org/web/20130127004544/http://dev.aol.com/dhtml_style_guide/#mediaplayer
 		// Modifier keys Alt + Ctrl are on by default, but can be changed within Preferences
@@ -400,14 +401,15 @@ function addEventFunctions(AblePlayer) {
 		// including removal of the "media player" design pattern. There's an issue about that:
 		// https://github.com/w3c/aria-practices/issues/27
 
-		var key, $thisElement;
+		var key, $thisElement, activeEl;
 
 		// Convert to lower case.
 		key = e.key;
-		$thisElement = $(document.activeElement);
+		activeEl = AblePlayer.getActiveDOMElement();
+		$thisElement = $(activeEl);
 
 		if (key === 'Escape') {
-			if (this.$transcriptArea && $.contains(this.$transcriptArea[0],$thisElement[0]) && !this.hidingPopup) {
+			if (this.$transcriptArea && $.contains(this.$transcriptArea[0],$thisElement[0])) {
 				// This element is part of transcript area.
 				this.handleTranscriptToggle();
 				return false;
@@ -420,10 +422,10 @@ function addEventFunctions(AblePlayer) {
 		// Only use keypress to control player if focus is NOT on a form field or contenteditable element
 		// (or a textarea element with player in stenoMode)
 		if (!(
-			$(':focus').is('[contenteditable]') ||
-			$(':focus').is('input') ||
-			($(':focus').is('textarea') && !this.stenoMode) ||
-			$(':focus').is('select') ||
+			$(activeEl).is('[contenteditable]') ||
+			$(activeEl).is('input') ||
+			($(activeEl).is('textarea') && !this.stenoMode) ||
+			$(activeEl).is('select') ||
 			e.target.hasAttribute('contenteditable') ||
 			e.target.tagName === 'INPUT' ||
 			(e.target.tagName === 'TEXTAREA' && !this.stenoMode) ||
@@ -436,12 +438,6 @@ function addEventFunctions(AblePlayer) {
 			} else if (key === ' ') {
 				// disable spacebar support for play/pause toggle as of 4.2.10
 				// spacebar should not be handled everywhere on the page, since users use that to scroll the page
-				// when the player has focus, most controls are buttons so spacebar should be used to trigger the buttons
-				if ($thisElement.attr('role') === 'button') {
-					// register a click on this element
-					e.preventDefault();
-					$thisElement.trigger( 'click' );
-				}
 			} else if ( key === 'p' ) {
 				if (this.usingModifierKeys(e)) {
 					e.preventDefault();
@@ -503,11 +499,11 @@ function addEventFunctions(AblePlayer) {
 					this.handlePrefsClick();
 				}
 			} else if (key === 'Enter') {
-				if ($thisElement.attr('role') === 'button' || $thisElement.prop('tagName') === 'SPAN') {
+				if ( $thisElement.is('span') ) {
 					// register a click on this element
 					// if it's a transcript span the transcript span click handler will take over
 					$thisElement.trigger( 'click' );
-				} else if ($thisElement.prop('tagName') === 'LI') {
+				} else if ($thisElement.is('li')) {
 					$thisElement.trigger( 'click' );
 				}
 			}
@@ -633,6 +629,7 @@ function addEventFunctions(AblePlayer) {
 			thisObj.startedPlaying = true;
 			thisObj.paused = false;
 			thisObj.refreshControls('playpause');
+			thisObj.syncSignVideo( { 'play' : true } );
 		});
 		this.vimeoPlayer.on('ended', function(e) {
 			// Triggered any time the video playback reaches the end.
@@ -689,6 +686,7 @@ function addEventFunctions(AblePlayer) {
 			thisObj.clickedPlay = false; // done with this variable
 			thisObj.onMediaPause();
 			thisObj.refreshControls('playpause');
+			thisObj.syncSignVideo( { 'pause' : true } );
 		});
 		this.vimeoPlayer.on('playbackratechange',function(e) {
 			// Triggered when the playback rate of the video in the player changes.
@@ -696,6 +694,7 @@ function addEventFunctions(AblePlayer) {
 			// and the event will not fire for those videos.
 			// data contains one key: 'playbackRate'
 			thisObj.vimeoPlaybackRate = e['playbackRate'];
+			thisObj.updateSpeedButtonLabels();
 		});
 		this.vimeoPlayer.on('texttrackchange', function(e) {
 			// Triggered when the active text track (captions/subtitles) changes.
@@ -721,11 +720,36 @@ function addEventFunctions(AblePlayer) {
 	AblePlayer.prototype.addEventListeners = function () {
 
 		var thisObj = this;
+		// Per-instance namespace, so listeners can be replaced when the player is rebuilt.
+		var ns = '.ableEvents' + this.ableIndex;
 
 		// Appropriately resize media player for full screen.
-		$(window).on('resize',function () {
+		$(window).off('resize' + ns).on('resize' + ns, function () {
 			thisObj.resizePlayer();
 		});
+
+		// If sources are provided for both landscape and portrait orientations,
+		// refresh sources when the device orientation changes.
+		if (this.mediaType === 'video' && this.hasOrientationSources()) {
+			var orientationMediaQuery = window.matchMedia('(orientation: portrait)');
+			var handleOrientationChange = function () {
+				thisObj.refreshSourcesOnOrientationChange();
+			};
+			if (this.orientationListener) {
+				if (typeof orientationMediaQuery.removeEventListener === 'function') {
+					orientationMediaQuery.removeEventListener('change', this.orientationListener);
+				} else if (typeof orientationMediaQuery.removeListener === 'function') {
+					orientationMediaQuery.removeListener(this.orientationListener);
+				}
+			}
+			this.orientationListener = handleOrientationChange;
+			if (typeof orientationMediaQuery.addEventListener === 'function') {
+				orientationMediaQuery.addEventListener('change', handleOrientationChange);
+			} else if (typeof orientationMediaQuery.addListener === 'function') {
+				// Safari < 14
+				orientationMediaQuery.addListener(handleOrientationChange);
+			}
+		}
 
 		// Refresh player if it changes from hidden to visible
 		// There is no event triggered by a change in visibility
@@ -733,7 +757,10 @@ function addEventFunctions(AblePlayer) {
 		// http://caniuse.com/#feat=mutationobserver
 		if (window.MutationObserver) {
 			var target = this.$ableDiv[0];
-			var observer = new MutationObserver(function(mutations) {
+			if (this.visibilityObserver) {
+				this.visibilityObserver.disconnect();
+			}
+			var observer = this.visibilityObserver = new MutationObserver(function(mutations) {
 				mutations.forEach(function(mutation) {
 					if (mutation.type === 'attributes' && mutation.attributeName === 'style') {
 						// the player's style attribute has changed. Check to see if it's visible
@@ -759,16 +786,23 @@ function addEventFunctions(AblePlayer) {
 			},2000);
 		}
 
-		// handle clicks on player buttons
-		this.$controllerDiv.find('div[role="button"]').on('click',function(e){
+		// handle clicks on player buttons.
+		// Use event delegation to handle clicks on any button within the controller div.
+		// The controller div persists when the player is rebuilt, so remove any previous handler to avoid duplicates.
+		this.$controllerDiv.off('click.ableControls').on('click.ableControls', 'button', function(e){
 			e.stopPropagation();
 			thisObj.onClickPlayerButton(this);
 		});
 
 		// handle clicks (left only) anywhere on the page. If any popups are open, close them.
-		$('body').on('click', function(e) {
+		$('body').off('click' + ns).on('click' + ns, function(e) {
 
-			if (e.button !== 0) { // not a left click
+			// not a left click
+			if (e.button !== 0) {
+				return false;
+			}
+			// not a click inside the volume slider
+			if (e.target.closest('.able-volume-slider')) {
 				return false;
 			}
 			if ($('.able-popup:visible').length || $('.able-volume-slider:visible').length ) {
@@ -809,7 +843,7 @@ function addEventFunctions(AblePlayer) {
 		});
 
 		// if user presses a key from anywhere on the page, show player controls
-		$(document).on( 'keydown', function(e) {
+		$(document).off('keydown' + ns).on( 'keydown' + ns, function(e) {
 			if (thisObj.controlsHidden) {
 				thisObj.fadeControls('in');
 				thisObj.controlsHidden = false;

@@ -1,29 +1,43 @@
-/* global YT */
+/* global YT, Vimeo */
 import $ from 'jquery';
 import DOMPurify from 'dompurify';
 
 function addSignFunctions(AblePlayer) {
 	AblePlayer.prototype.initSignLanguage = function() {
+		let firstSource, localSignSrc, remoteSignSrc, vimeoSignSrc, hasLocalSrc, hasRemoteSrc, hasRemoteSource, hasVimeoSign, ytSignSrc, signSrc, signVideo;
+
 		this.hasSignLanguage = false;
-		// Sign language is only currently supported in HTML5 player and YouTube.
-		var hasLocalSrc = ( this.$sources.first().attr('data-sign-src') !== undefined && this.$sources.first().attr('data-sign-src') !== "" );
+		// Sign language is supported on all players.
+		firstSource   = this.sources[0] ?? null;
+		localSignSrc  = firstSource ? firstSource.getAttribute('data-sign-src') : null;
+		remoteSignSrc = firstSource ? firstSource.getAttribute('data-youtube-sign-src') : null;
+		vimeoSignSrc  = firstSource ? firstSource.getAttribute('data-vimeo-sign-src') : null;
+		hasLocalSrc   = ( localSignSrc !== null && localSignSrc !== "" );
 		// YouTube src can either be on a `source` element or on the `video` element.
-		var hasRemoteSrc = ( this.$media.data('youtube-sign-src') !== undefined && this.$media.data('youtube-sign-src') !== "" );
-		var hasRemoteSource = ( this.$sources.first().attr('data-youtube-sign-src') !== undefined && this.$sources.first().attr('data-youtube-sign-src') !== '' );
-		if ( ! this.isIOS() && ( hasLocalSrc || hasRemoteSrc || hasRemoteSource ) && ( this.player === 'html5' || this.player === 'youtube' ) ) {
+		hasRemoteSrc    = ( this.$media.data('youtube-sign-src') !== undefined && this.$media.data('youtube-sign-src') !== "" );
+		hasRemoteSource = ( remoteSignSrc !== null && remoteSignSrc !== '' );
+		// Vimeo src can also be on either element.
+		if ( ! this.vimeoSignId && vimeoSignSrc ) {
+			let mainUrlHasParams = this.vimeoUrlHasParams;
+			this.vimeoSignId = this.getVimeoId( vimeoSignSrc );
+			this.vimeoSignUrlHasParams = this.vimeoUrlHasParams;
+			this.vimeoUrlHasParams = mainUrlHasParams;
+		}
+		hasVimeoSign = !! this.vimeoSignId;
+		if ( ! this.isIOS() && ( hasLocalSrc || hasRemoteSrc || hasRemoteSource || hasVimeoSign ) && ( this.player === 'html5' || this.player === 'youtube' || this.player === 'vimeo' ) ) {
 			// check to see if there's a sign language video accompanying this video
 			// check only the first source
 			// If sign language is provided, it must be provided for all sources
-			let ytSignSrc = this.youTubeSignId ?? DOMPurify.sanitize( this.$sources.first().attr('data-youtube-sign-src') );
-			let signSrc = DOMPurify.sanitize( this.$sources.first().attr('data-sign-src') );
-			let signVideo = DOMPurify.sanitize( this.$media.data('youtube-sign-src') );
+			ytSignSrc = this.youTubeSignId ?? DOMPurify.sanitize( remoteSignSrc );
+			signSrc   = DOMPurify.sanitize( localSignSrc );
+			signVideo = DOMPurify.sanitize( this.$media.data('youtube-sign-src') );
 			this.signFile = (hasLocalSrc ) ? signSrc : false;
 			if ( hasRemoteSrc ) {
 				this.signYoutubeId = signVideo;
 			} else if ( hasRemoteSource ) {
 				this.signYoutubeId = ytSignSrc;
 			}
-			if ( this.signFile || this.signYoutubeId ) {
+			if ( this.signFile || this.signYoutubeId || this.vimeoSignId ) {
 				if (this.isIOS()) {
 					// iOS does not allow multiple videos to play simultaneously
 					// Therefore, sign language as rendered by Able Player unfortunately won't work
@@ -48,7 +62,7 @@ function addSignFunctions(AblePlayer) {
 
 		signVideoId = this.mediaId + '-sign';
 
-		if ( this.signFile || this.signYoutubeId ) {
+		if ( this.signFile || this.signYoutubeId || this.vimeoSignId ) {
 			if ( null !== this.$signDivLocation ) {
 				this.$signDivLocation.addClass( 'able-sign-window able-fixed' );
 				this.$signWindow = this.$signDivLocation;
@@ -61,6 +75,9 @@ function addSignFunctions(AblePlayer) {
 				this.$signToolbar = $('<div>',{
 					'class': 'able-window-toolbar able-' + this.toolbarIconColor + '-controls'
 				});
+				let signMask = document.createElement( 'div' );
+				signMask.classList.add( 'able-window-mask' );
+				this.$signWindow.append( signMask );
 				this.$signWindow.append(this.$signToolbar);
 			}
 
@@ -83,9 +100,9 @@ function addSignFunctions(AblePlayer) {
 				this.$signVideo.append($signSource);
 			} else {
 				// for each original <source>, add a <source> to the sign <video>
-				for (i=0; i < this.$sources.length; i++) {
-					signSrc = DOMPurify.sanitize( this.$sources[i].getAttribute('data-sign-src') );
-					srcType = this.$sources[i].getAttribute('type');
+				for (i=0; i < this.sources.length; i++) {
+					signSrc = DOMPurify.sanitize( this.sources[i].getAttribute('data-sign-src') );
+					srcType = this.sources[i].getAttribute('type');
 					if (signSrc) {
 						$signSource = $('<source>',{
 							'src' : signSrc,
@@ -103,6 +120,8 @@ function addSignFunctions(AblePlayer) {
 			this.$signWindow.append( this.$signVideo );
 		} else if ( this.signYoutubeId ) {
 			this.signYoutube = this.initYouTubeSignPlayer();
+		} else if ( this.vimeoSignId ) {
+			this.signVimeo = this.initVimeoSignPlayer();
 		}
 
 		// make it draggable
@@ -120,6 +139,35 @@ function addSignFunctions(AblePlayer) {
 		}
 	};
 
+
+	AblePlayer.prototype.initVimeoSignPlayer = function () {
+
+		var thisObj, containerId, id, options;
+		thisObj = this;
+		containerId = this.mediaId + '_vimeo_sign';
+		id = DOMPurify.sanitize( String( this.vimeoSignId ) );
+
+		this.vimeoSignPlayerReady = false;
+		this.$signWindow.append( $('<div>').attr('id', containerId) );
+
+		options = this.vimeoSignUrlHasParams ? { url: id } : { id: id };
+		options.controls = false;
+		options.muted = true;
+		options.autoplay = false;
+
+		this.vimeoSignPlayer = new Vimeo.Player( containerId, options );
+		return this.vimeoSignPlayer.ready().then( function() {
+			$('#' + containerId).children('iframe').attr({
+				'tabindex': '-1',
+				'aria-hidden': true
+			});
+			thisObj.vimeoSignPlayer.setVolume(0).catch(function() {});
+			if ( thisObj.startTime ) {
+				thisObj.vimeoSignPlayer.setCurrentTime( thisObj.startTime ).catch(function() {});
+			}
+			thisObj.vimeoSignPlayerReady = true;
+		}).catch( function() {} );
+	};
 
 	AblePlayer.prototype.initYouTubeSignPlayer = function () {
 
