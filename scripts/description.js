@@ -370,6 +370,11 @@ function addDescriptionFunctions(AblePlayer) {
 				}
 			}
 
+			// getSources() sets the media element's src attribute, which takes precedence over <source> children.
+			if (this.sources.length > 0 && this.sources[0].getAttribute('src')) {
+				this.media.src = this.sources[0].getAttribute('src');
+			}
+
 			if (this.recreatingPlayer) {
 				// stopgap to prevent multiple firings of recreatePlayer()
 				return;
@@ -504,6 +509,8 @@ function addDescriptionFunctions(AblePlayer) {
 					this.$descDiv.html(descText);
 				}
 				// Only pause video if not using a described video.
+				// When descriptions are read by a screen reader (data-desc-reader="screenreader"),
+				// there is no end event, so the video stays paused until the user resumes playback.
 				if (this.prefDescPause && this.descMethod === 'text') {
 					this.pauseMedia();
 					this.pausedForDescription = true;
@@ -675,7 +682,7 @@ function addDescriptionFunctions(AblePlayer) {
 				if (thisObj.prefDescPause) {
 					if (thisObj.pausedForDescription) {
 						thisObj.playMedia();
-						this.pausedForDescription = false;
+						thisObj.pausedForDescription = false;
 					}
 				}
 			}

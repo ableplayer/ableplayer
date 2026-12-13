@@ -969,7 +969,7 @@ function addBuildplayerFunctions(AblePlayer) {
 		i, j, controls, $controllerSpan, $sliderDiv, sliderLabel, $pipe, control,
 		buttonTitle, $newButton, buttonText, position, buttonHeight,
 		buttonWidth, buttonSide, controllerWidth, tooltipId, tooltipY, tooltipX,
-		tooltipWidth, tooltipStyle, tooltip, tooltipTimerId, captionLabel, popupMenuId;
+		tooltipWidth, tooltipStyle, tooltip, tooltipTimerId, popupMenuId;
 
 		thisObj = this;
 
@@ -1078,7 +1078,11 @@ function addBuildplayerFunctions(AblePlayer) {
 							if (this.captions.length > 1) {
 								$newButton.attr('aria-expanded', 'false')
 							} else {
-								$newButton.attr('aria-pressed', 'false')
+								if ( this.captionsOn ) {
+									$newButton.attr('aria-pressed', 'true')
+								} else {
+									$newButton.attr('aria-pressed', 'false')
+								}
 							}
 						}
 					}
@@ -1186,20 +1190,17 @@ function addBuildplayerFunctions(AblePlayer) {
 					if (control === 'captions') {
 						if (!this.prefCaptions || this.prefCaptions !== 1) {
 							// captions are available, but user has them turned off
-							if (this.captions.length > 1) {
-								captionLabel = this.translate( 'captions', 'Captions' );
-							} else {
-								captionLabel = this.translate( 'showCaptions', 'Show captions' );
+							if (this.captions.length <= 1) {
+								$newButton.attr('aria-pressed', 'true');
 							}
-							$newButton.addClass('buttonOff').attr('title',captionLabel);
-							$newButton.attr('aria-pressed', 'false');
+							$newButton.addClass('buttonOff');
 						}
 					} else if (control === 'descriptions') {
 						if (!this.prefDesc || this.prefDesc !== 1) {
 							// user prefer non-audio described version
 							// Therefore, load media without description
 							// Description can be toggled on later with this button
-							$newButton.addClass('buttonOff').attr( 'title', this.translate( 'turnOnDescriptions', 'Turn on descriptions' ) );
+							$newButton.addClass('buttonOff').attr('aria-pressed', 'true');
 						}
 					}
 
@@ -1228,9 +1229,11 @@ function addBuildplayerFunctions(AblePlayer) {
 						this.$ccButton = $newButton;
 					} else if (control === 'sign') {
 						this.$signButton = $newButton;
+						this.$signButton.attr( 'aria-haspopup', 'dialog' ).attr( 'aria-expanded', 'false' );
 						// gray out sign button if sign language window is not active
 						if (!(this.$signWindow.is(':visible'))) {
 							this.$signButton.addClass('buttonOff');
+							this.$signButton.attr( 'aria-expanded', 'false' );
 						}
 					} else if (control === 'descriptions') {
 						this.$descButton = $newButton;
@@ -1239,9 +1242,11 @@ function addBuildplayerFunctions(AblePlayer) {
 						this.$muteButton = $newButton;
 					} else if (control === 'transcript') {
 						this.$transcriptButton = $newButton;
+						this.$transcriptButton.attr( 'aria-haspopup', 'dialog' ).attr( 'aria-expanded', 'true' );
+						this.$transcriptButton.attr( 'aria-controls', this.$transcriptDiv.attr('id') );
 						// gray out transcript button if transcript is not active
 						if (!(this.$transcriptDiv.is(':visible'))) {
-							this.$transcriptButton.addClass('buttonOff').attr( 'title', this.translate( 'showTranscript', 'Show transcript' ) );
+							this.$transcriptButton.addClass('buttonOff').attr( 'aria-expanded', 'false' );
 						}
 					} else if (control === 'fullscreen') {
 						this.$fullscreenButton = $newButton;
@@ -1357,6 +1362,8 @@ function addBuildplayerFunctions(AblePlayer) {
 
 		// remove source and track elements from previous playlist item
 		this.$media.empty();
+		// getSources() sets a src attribute for the previous item; drop it so it can't override the new sources
+		this.$media.removeAttr('src');
 
 		// transfer media attributes from playlist to media element
 		if (this.hasAttr($newItem,'data-poster')) {

@@ -1,4 +1,4 @@
-/*! ableplayer V5.1.0-beta2 - with DOMPurify included. Console logs enabled, for development */
+/*! ableplayer V5.1.0 - with DOMPurify included. Console logs enabled, for development */
 
 (function (global, factory) {
   typeof exports === 'object' && typeof module !== 'undefined' ? module.exports = factory(require('jquery')) :
@@ -2783,7 +2783,7 @@
   		this.useFixedSeekInterval = false; // will change to true if media has valid data-seek-interval attribute
   		if (seekInterval !== undefined && seekInterval !== "") {
   			if (/^[1-9][0-9]*$/.test(seekInterval)) { // must be a whole number greater than 0
-  				this.seekInterval = seekInterval;
+  				this.seekInterval = Number.parseFloat(seekInterval);
   				this.useFixedSeekInterval = true; // do not override with calculuation
   			}
   		}
@@ -4891,7 +4891,7 @@
   		i, j, controls, $controllerSpan, $sliderDiv, sliderLabel, $pipe, control,
   		buttonTitle, $newButton, buttonText, position, buttonHeight,
   		buttonWidth, buttonSide, controllerWidth, tooltipId, tooltipY, tooltipX,
-  		tooltipWidth, tooltipStyle, tooltip, tooltipTimerId, captionLabel, popupMenuId;
+  		tooltipWidth, tooltipStyle, tooltip, tooltipTimerId, popupMenuId;
 
   		thisObj = this;
 
@@ -5000,7 +5000,11 @@
   							if (this.captions.length > 1) {
   								$newButton.attr('aria-expanded', 'false');
   							} else {
-  								$newButton.attr('aria-pressed', 'false');
+  								if ( this.captionsOn ) {
+  									$newButton.attr('aria-pressed', 'true');
+  								} else {
+  									$newButton.attr('aria-pressed', 'false');
+  								}
   							}
   						}
   					}
@@ -5108,20 +5112,17 @@
   					if (control === 'captions') {
   						if (!this.prefCaptions || this.prefCaptions !== 1) {
   							// captions are available, but user has them turned off
-  							if (this.captions.length > 1) {
-  								captionLabel = this.translate( 'captions', 'Captions' );
-  							} else {
-  								captionLabel = this.translate( 'showCaptions', 'Show captions' );
+  							if (this.captions.length <= 1) {
+  								$newButton.attr('aria-pressed', 'true');
   							}
-  							$newButton.addClass('buttonOff').attr('title',captionLabel);
-  							$newButton.attr('aria-pressed', 'false');
+  							$newButton.addClass('buttonOff');
   						}
   					} else if (control === 'descriptions') {
   						if (!this.prefDesc || this.prefDesc !== 1) {
   							// user prefer non-audio described version
   							// Therefore, load media without description
   							// Description can be toggled on later with this button
-  							$newButton.addClass('buttonOff').attr( 'title', this.translate( 'turnOnDescriptions', 'Turn on descriptions' ) );
+  							$newButton.addClass('buttonOff').attr('aria-pressed', 'true');
   						}
   					}
 
@@ -5150,9 +5151,11 @@
   						this.$ccButton = $newButton;
   					} else if (control === 'sign') {
   						this.$signButton = $newButton;
+  						this.$signButton.attr( 'aria-haspopup', 'dialog' ).attr( 'aria-expanded', 'false' );
   						// gray out sign button if sign language window is not active
   						if (!(this.$signWindow.is(':visible'))) {
   							this.$signButton.addClass('buttonOff');
+  							this.$signButton.attr( 'aria-expanded', 'false' );
   						}
   					} else if (control === 'descriptions') {
   						this.$descButton = $newButton;
@@ -5161,9 +5164,11 @@
   						this.$muteButton = $newButton;
   					} else if (control === 'transcript') {
   						this.$transcriptButton = $newButton;
+  						this.$transcriptButton.attr( 'aria-haspopup', 'dialog' ).attr( 'aria-expanded', 'true' );
+  						this.$transcriptButton.attr( 'aria-controls', this.$transcriptDiv.attr('id') );
   						// gray out transcript button if transcript is not active
   						if (!(this.$transcriptDiv.is(':visible'))) {
-  							this.$transcriptButton.addClass('buttonOff').attr( 'title', this.translate( 'showTranscript', 'Show transcript' ) );
+  							this.$transcriptButton.addClass('buttonOff').attr( 'aria-expanded', 'false' );
   						}
   					} else if (control === 'fullscreen') {
   						this.$fullscreenButton = $newButton;
@@ -5277,6 +5282,8 @@
 
   		// remove source and track elements from previous playlist item
   		this.$media.empty();
+  		// getSources() sets a src attribute for the previous item; drop it so it can't override the new sources
+  		this.$media.removeAttr('src');
 
   		// transfer media attributes from playlist to media element
   		if (this.hasAttr($newItem,'data-poster')) {
@@ -6441,12 +6448,28 @@
   			var state = this.youTubePlayer.getPlayerState();
   			if (state === -1 || state === 5) {
   				deferred.resolve('stopped');
+  				if ( typeof this.$bigPlayButton !== 'undefined' && this.$bigPlayButton.length ) {
+  					this.$bigPlayButton.show();
+  					this.$bigPlayButton.attr('aria-hidden', 'false');
+  				}
   			} else if (state === 0) {
   				deferred.resolve('ended');
+  				if ( typeof this.$bigPlayButton !== 'undefined' && this.$bigPlayButton.length ) {
+  					this.$bigPlayButton.show();
+  					this.$bigPlayButton.attr('aria-hidden', 'false');
+  				}
   			} else if (state === 1) {
   				deferred.resolve('playing');
+  				if ( typeof this.$bigPlayButton !== 'undefined' && this.$bigPlayButton.length ) {
+  					this.$bigPlayButton.hide();
+  					this.$bigPlayButton.attr('aria-hidden', 'true');
+  				}
   			} else if (state === 2) {
   				deferred.resolve('paused');
+  				if ( typeof this.$bigPlayButton !== 'undefined' && this.$bigPlayButton.length ) {
+  					this.$bigPlayButton.show();
+  					this.$bigPlayButton.attr('aria-hidden', 'false');
+  				}
   			} else if (state === 3) {
   				deferred.resolve('buffering');
   			}
@@ -6515,6 +6538,21 @@
   		this.syncSignVideo( { 'rate' : rate } );
   		this.playbackRate = rate;
   		this.$speed.text( this.translate( 'speed', 'Speed' ) + ': ' + rate.toFixed(2).toString() + 'x');
+  		this.updateSpeedButtonLabels();
+  	};
+
+  	// Refresh the faster/slower button labels so they reflect the rate each button would now select.
+  	AblePlayer.prototype.updateSpeedButtonLabels = function () {
+  		if (!this.$controllerDiv) {
+  			return;
+  		}
+  		var thisObj = this;
+  		[ 'faster', 'slower' ].forEach( function( control ) {
+  			var $button = thisObj.$controllerDiv.find( '.able-button-handler-' + control );
+  			if ( $button.length ) {
+  				thisObj.setText( $button, thisObj.getButtonTitle( control ) );
+  			}
+  		});
   	};
 
   	AblePlayer.prototype.getPlaybackRate = function () {
@@ -6832,12 +6870,12 @@
   			}
   		}
 
-  		if (context === 'captions' || context == 'init') {
+  		if ( context === 'captions' || context == 'init' ) {
 
   			if (this.$ccButton) {
 
   				captionsCount = this.captions.length;
-  				if (captionsCount > 1) {
+  				if ( captionsCount > 1 ) {
   					this.$ccButton.attr({
   						'aria-haspopup': 'true',
   						'aria-controls': this.mediaId + '-captions-menu'
@@ -6845,14 +6883,12 @@
   				}
   				var ariaLabelOn = ( captionsCount > 1 ) ? this.translate( 'captions', 'Captions' ) : this.translate( 'showCaptions', 'Show captions' );
   				var ariaLabelOff = ( captionsCount > 1 ) ? this.translate( 'captions', 'Captions' ) : this.translate( 'hideCaptions', 'Hide captions' );
-  				var ariaPressed = ( captionsCount > 1 ) ? true : false;
 
   				this.toggleButtonState(
   					this.$ccButton,
   					this.captionsOn,
   					ariaLabelOff,
-  					ariaLabelOn,
-  					ariaPressed
+  					ariaLabelOn
   				);
   			}
   		}
@@ -7181,7 +7217,7 @@
 
   	AblePlayer.prototype.handleCaptionToggle = function() {
   		var thisObj = this;
-  		var captions, ariaPressed;
+  		var captions;
 
   		captions = (this.captions.length) ? this.captions : [];
   		if (captions.length === 1) {
@@ -7190,7 +7226,6 @@
   				// turn them off
   				this.captionsOn = false;
   				this.prefCaptions = 0;
-  				ariaPressed = false;
   				this.updatePreferences('prefCaptions');
   				if (this.usingYouTubeCaptions) {
   					this.youTubePlayer.unloadModule('captions');
@@ -7203,7 +7238,6 @@
   				// captions are off. Turn them on.
   				this.captionsOn = true;
   				this.prefCaptions = 1;
-  				ariaPressed = true;
   				this.updatePreferences('prefCaptions');
   				if (this.usingYouTubeCaptions) {
   					this.youTubePlayer.loadModule('captions');
@@ -7268,8 +7302,7 @@
   			this.$ccButton,
   			this.captionsOn,
   			ariaLabelOff,
-  			ariaLabelOn,
-  			ariaPressed
+  			ariaLabelOn
   		);
   	};
 
@@ -7378,7 +7411,12 @@
   		var visible = this.$transcriptDiv.is(':visible');
   		if ( visible ) {
   			this.$transcriptArea.hide();
-  			this.toggleButtonState( this.$transcriptButton, ! visible, this.translate( 'hideTranscript', 'Hide transcript' ), this.translate( 'showTranscript', 'Show transcript' ) );
+  			this.toggleButtonState(
+  				this.$transcriptButton,
+  				! visible,
+  				this.translate( 'hideTranscript', 'Hide transcript' ),
+  				this.translate( 'showTranscript', 'Show transcript' )
+  			);
   			this.prefTranscript = 0;
   			if ( this.transcriptType === 'popup' ) {
   				this.$transcriptButton.trigger('focus').addClass('able-focus');
@@ -7397,7 +7435,12 @@
   				// showing transcriptArea has a cascading effect of showing all content *within* transcriptArea
   				// need to re-hide the popup menu
   				this.$transcriptPopup.hide();
-  				this.toggleButtonState( this.$transcriptButton, ! visible, this.translate( 'hideTranscript', 'Hide transcript' ), this.translate( 'showTranscript', 'Show transcript' ) );
+  				this.toggleButtonState(
+  					this.$transcriptButton,
+  					! visible,
+  					this.translate( 'hideTranscript', 'Hide transcript' ),
+  					this.translate( 'showTranscript', 'Show transcript' )
+  				);
   				this.prefTranscript = 1;
   				// move focus to first focusable element (window options button)
   				this.focusNotClick = true;
@@ -7407,7 +7450,12 @@
   					thisObj.focusNotClick = false;
   				}, 100);
   			} else {
-  				this.toggleButtonState( this.$transcriptButton, ! visible, this.translate( 'hideTranscript', 'Hide transcript' ), this.translate( 'showTranscript', 'Show transcript' ) );
+  				this.toggleButtonState(
+  					this.$transcriptButton,
+  					! visible,
+  					this.translate( 'hideTranscript', 'Hide transcript' ),
+  					this.translate( 'showTranscript', 'Show transcript' )
+  				);
   				this.$transcriptArea.show();
   			}
   		}
@@ -7420,7 +7468,12 @@
   		var visible = this.$signWindow.is(':visible');
   		if ( visible ) {
   			this.$signWindow.hide();
-  			this.toggleButtonState( this.$signButton, ! visible, this.translate( 'hideSign', 'Hide sign language' ), this.translate( 'showSign', 'Show sign language' ) );
+  			this.toggleButtonState(
+  				this.$signButton,
+  				! visible,
+  				this.translate( 'hideSign', 'Hide sign language' ),
+  				this.translate( 'showSign', 'Show sign language' )
+  			);
   			this.prefSign = 0;
   			this.$signButton.trigger('focus').addClass('able-focus');
   			// wait briefly before resetting stopgap var
@@ -7434,7 +7487,12 @@
   			// showing signWindow has a cascading effect of showing all content *within* signWindow
   			// need to re-hide the popup menu
   			this.$signPopup.hide();
-  			this.toggleButtonState( this.$signButton, ! visible, this.translate( 'hideSign', 'Hide sign language' ), this.translate( 'showSign', 'Show sign language' ) );
+  			this.toggleButtonState(
+  				this.$signButton,
+  				! visible,
+  				this.translate( 'hideSign', 'Hide sign language' ),
+  				this.translate( 'showSign', 'Show sign language' )
+  			);
   			this.prefSign = 1;
   			this.focusNotClick = true;
   			this.$signWindow.find('button').first().trigger('focus');
@@ -7503,7 +7561,8 @@
   		// add event handlers for changes in fullscreen mode.
   		// Browsers natively trigger this event with the Escape key,
   		// in addition to clicking the exit fullscreen button
-  		$(document).on('fullscreenchange webkitfullscreenchange', function(e) {
+  		var fsNs = '.ableFullscreen' + this.ableIndex;
+  		$(document).off('fullscreenchange' + fsNs + ' webkitfullscreenchange' + fsNs).on('fullscreenchange' + fsNs + ' webkitfullscreenchange' + fsNs, function(e) {
   			// NOTE: e.type = the specific event that fired (in case needing to control for browser-specific idiosyncrasies)
   			if (!thisObj.fullscreen) {
   				// user has just exited full screen
@@ -7627,29 +7686,37 @@
   		$button.attr( 'aria-label', text );
   	};
 
-  	AblePlayer.prototype.toggleButtonState = function($button, isOn, onLabel, offLabel, ariaPressed = false, ariaExpanded = false) {
+  	/**
+  	 * Toggle the state of a button based on the feature it controls.
+  	 *
+  	 * @param {jQuery Object} $button The button to toggle state for.
+  	 * @param {boolean} isOn Whether the feature is currently on.
+  	 * @param {string} onLabel The label to use when the feature is on.
+  	 * @param {string} offLabel The label to use when the feature is off.
+  	 * @returns {void}
+  	 */
+  	AblePlayer.prototype.toggleButtonState = function($button, isOn, onLabel, offLabel) {
   		// isOn means "the feature is being turned on".
   		let buttonOff = ( $button.hasClass( 'buttonOff' ) ) ? true : false;
+  		// For toggle buttons, 'buttonOff' is the pressed state (the label describes the action to take).
   		if ( buttonOff && ! isOn || ! buttonOff && isOn ) {
   			// Only toggle state if button state does not match feature state.
   			return;
   		}
-  		if (! isOn) {
+  		let ariaPressed = $button[0].hasAttribute( 'aria-pressed' );
+  		let ariaExpanded = $button[0].hasAttribute( 'aria-expanded' );
+  		if ( ! buttonOff ) {
   			$button.addClass('buttonOff').attr('aria-label', offLabel);
-  			if ( ariaPressed ) {
-  				$button.attr('aria-pressed', 'false');
-  			}
-  			if ( ariaExpanded ) {
-  				$button.attr( 'aria-expanded', 'false' );
-  			}
   		} else {
   			$button.removeClass('buttonOff').attr('aria-label', onLabel);
-  			if ( ariaPressed ) {
-  				$button.attr('aria-pressed', 'true');
-  			}
-  			if ( ariaExpanded ) {
-  				$button.attr( 'aria-expanded', 'true' );
-  			}
+  		}
+  		if ( ariaPressed ) {
+  			let ariaPressedState = $button.attr( 'aria-pressed' );
+  			$button.attr('aria-pressed', ariaPressedState === 'true' ? 'false' : 'true');
+  		}
+  		if ( ariaExpanded ) {
+  			let ariaExpandedState = $button.attr( 'aria-expanded' );
+  			$button.attr( 'aria-expanded', ariaExpandedState === 'true' ? 'false' : 'true' );
   		}
   	};
 
@@ -8375,6 +8442,11 @@
   				}
   			}
 
+  			// getSources() sets the media element's src attribute, which takes precedence over <source> children.
+  			if (this.sources.length > 0 && this.sources[0].getAttribute('src')) {
+  				this.media.src = this.sources[0].getAttribute('src');
+  			}
+
   			if (this.recreatingPlayer) {
   				// stopgap to prevent multiple firings of recreatePlayer()
   				return;
@@ -8506,6 +8578,8 @@
   					this.$descDiv.html(descText);
   				}
   				// Only pause video if not using a described video.
+  				// When descriptions are read by a screen reader (data-desc-reader="screenreader"),
+  				// there is no end event, so the video stays paused until the user resumes playback.
   				if (this.prefDescPause && this.descMethod === 'text') {
   					this.pauseMedia();
   					this.pausedForDescription = true;
@@ -8656,7 +8730,7 @@
   				if (thisObj.prefDescPause) {
   					if (thisObj.pausedForDescription) {
   						thisObj.playMedia();
-  						this.pausedForDescription = false;
+  						thisObj.pausedForDescription = false;
   					}
   				}
   			}
@@ -8695,7 +8769,6 @@
 
   	var $closeButton = $('<button>',{
   			'class': 'modalCloseButton',
-  			'title': thisObj.closeButtonLabel,
   			'aria-label': thisObj.closeButtonLabel
   	});
   	AblePlayer.getSingleInstance().getIcon( $closeButton, 'close' );
@@ -10238,6 +10311,7 @@
   			// and the event will not fire for those videos.
   			// data contains one key: 'playbackRate'
   			thisObj.vimeoPlaybackRate = e['playbackRate'];
+  			thisObj.updateSpeedButtonLabels();
   		});
   		this.vimeoPlayer.on('texttrackchange', function(e) {
   			// Triggered when the active text track (captions/subtitles) changes.
@@ -10263,9 +10337,11 @@
   	AblePlayer.prototype.addEventListeners = function () {
 
   		var thisObj = this;
+  		// Per-instance namespace, so listeners can be replaced when the player is rebuilt.
+  		var ns = '.ableEvents' + this.ableIndex;
 
   		// Appropriately resize media player for full screen.
-  		$(window).on('resize',function () {
+  		$(window).off('resize' + ns).on('resize' + ns, function () {
   			thisObj.resizePlayer();
   		});
 
@@ -10276,6 +10352,14 @@
   			var handleOrientationChange = function () {
   				thisObj.refreshSourcesOnOrientationChange();
   			};
+  			if (this.orientationListener) {
+  				if (typeof orientationMediaQuery.removeEventListener === 'function') {
+  					orientationMediaQuery.removeEventListener('change', this.orientationListener);
+  				} else if (typeof orientationMediaQuery.removeListener === 'function') {
+  					orientationMediaQuery.removeListener(this.orientationListener);
+  				}
+  			}
+  			this.orientationListener = handleOrientationChange;
   			if (typeof orientationMediaQuery.addEventListener === 'function') {
   				orientationMediaQuery.addEventListener('change', handleOrientationChange);
   			} else if (typeof orientationMediaQuery.addListener === 'function') {
@@ -10290,7 +10374,10 @@
   		// http://caniuse.com/#feat=mutationobserver
   		if (window.MutationObserver) {
   			var target = this.$ableDiv[0];
-  			var observer = new MutationObserver(function(mutations) {
+  			if (this.visibilityObserver) {
+  				this.visibilityObserver.disconnect();
+  			}
+  			var observer = this.visibilityObserver = new MutationObserver(function(mutations) {
   				mutations.forEach(function(mutation) {
   					if (mutation.type === 'attributes' && mutation.attributeName === 'style') {
   						// the player's style attribute has changed. Check to see if it's visible
@@ -10318,13 +10405,14 @@
 
   		// handle clicks on player buttons.
   		// Use event delegation to handle clicks on any button within the controller div.
-  		this.$controllerDiv.on('click', 'button', function(e){
+  		// The controller div persists when the player is rebuilt, so remove any previous handler to avoid duplicates.
+  		this.$controllerDiv.off('click.ableControls').on('click.ableControls', 'button', function(e){
   			e.stopPropagation();
   			thisObj.onClickPlayerButton(this);
   		});
 
   		// handle clicks (left only) anywhere on the page. If any popups are open, close them.
-  		$('body').on('click', function(e) {
+  		$('body').off('click' + ns).on('click' + ns, function(e) {
 
   			// not a left click
   			if (e.button !== 0) {
@@ -10372,7 +10460,7 @@
   		});
 
   		// if user presses a key from anywhere on the page, show player controls
-  		$(document).on( 'keydown', function(e) {
+  		$(document).off('keydown' + ns).on( 'keydown' + ns, function(e) {
   			if (thisObj.controlsHidden) {
   				thisObj.fadeControls('in');
   				thisObj.controlsHidden = false;
@@ -10831,6 +10919,10 @@
   		let sources = this.media.querySelectorAll('source');
   		let newSources = Array.from(sources).filter(source => {
   			const media = source.getAttribute('media');
+  			if (!media) {
+  				// A source without a media query always applies.
+  				return true;
+  			}
   			return (window.matchMedia(media) && window.matchMedia(media).matches);
   		});
   		let videoSource = this.media.hasAttribute( 'src' ) ? this.media.getAttribute('src') : '';
@@ -14878,6 +14970,7 @@
 
       this.$transcriptDiv = $("<div>", {
         class: "able-transcript",
+        id: "transcript-" + this.mediaId
       });
 
       // Transcript toolbar content
@@ -23306,42 +23399,8 @@
   				this.injectVtsTable('add',this.vtsLang);
 
   				// TODO: Add drag/drop functionality for mousers
-  				// Add event listeners for contenteditable cells
-  				var kindOptions, beforeEditing, editedCell, editedContent;
-  				kindOptions = ['captions','chapters','descriptions','subtitles'];
-  				$('td[contenteditable="true"]').on('focus',function() {
-  					beforeEditing = $(this).text();
-  				}).on('blur',function() {
-  					if (beforeEditing != $(this).text()) {
-  						editedCell = $(this).index();
-  						editedContent = $(this).text();
-  						if (editedCell === 1) {
-  							// do some simple spelling auto-correct
-  							if ($.inArray(editedContent,kindOptions) === -1) {
-  								// whatever user typed is not a valid kind
-  								// assume they correctly typed the first character
-  								if (editedContent.substring(0,1) === 's') {
-  									$(this).text('subtitles');
-  								} else if (editedContent.substring(0,1) === 'd') {
-  									$(this).text('descriptions');
-  								} else if (editedContent.substring(0,2) === 'ch') {
-  									$(this).text('chapters');
-  								} else {
-  									// whatever else they types, assume 'captions'
-  									$(this).text('captions');
-  								}
-  							}
-  						} else if (editedCell === 2 || editedCell === 3) {
-  							// start or end time
-  							// ensure proper formatting (with 3 decimal places)
-  							$(this).text(thisObj.formatTimestamp(editedContent));
-  						}
-  					}
-  				}).on('keydown',function(e) {
-  					// don't allow keystrokes to trigger Able Player (or other) functions
-  					// while user is editing
-  					e.stopPropagation();
-  				});
+  				// Add event listeners for contenteditable cells and action buttons
+  				this.setupVtsTableEvents();
 
   				// handle click on the Save button
   				$('#able-vts-save').on('click',function(e) {
@@ -23363,6 +23422,7 @@
   						$('#able-vts > fieldset').show();
   						$('#able-vts').append($savedTable);
   						$('#able-vts').append(thisObj.getIconCredit());
+  						thisObj.setupVtsTableEvents();
   						thisObj.showVtsAlert( thisObj.translate( 'vtsCancel', 'Cancelling saving. Any edits you made have been restored in the VTS table.' ) );
   					}
   				});
@@ -23592,8 +23652,7 @@
   		// rowNum is the number of the current table row (starting with 1)
   		// numRows is the total number of rows (excluding the header row)
   		// TODO: Position buttons so they're vertically aligned, even if missing an Up or Down button
-  		var thisObj, $td, buttons, i, button, $button, $svg, $g, pathString, pathString2, $path, $path2;
-  		thisObj = this;
+  		var $td, buttons, i, button, $button, $svg, $g, pathString, pathString2, $path, $path2;
   		$td = $('<td>');
   		buttons = ['up','down','insert','delete'];
 
@@ -23603,10 +23662,7 @@
   				if (rowNum > 1) {
   					$button = $('<button>',{
   						'id': 'able-vts-button-up-' + rowNum,
-  						'title': 'Move up',
   						'aria-label': 'Move Row ' + rowNum + ' up'
-  					}).on('click', function(el) {
-  						thisObj.onClickVtsActionButton(el.currentTarget);
   					});
   					$svg = $('<svg>',{
   						'focusable': 'false',
@@ -23635,10 +23691,7 @@
   				if (rowNum < numRows) {
   					$button = $('<button>',{
   						'id': 'able-vts-button-down-' + rowNum,
-  						'title': 'Move down',
   						'aria-label': 'Move Row ' + rowNum + ' down'
-  					}).on('click', function(el) {
-  						thisObj.onClickVtsActionButton(el.currentTarget);
   					});
   					$svg = $('<svg>',{
   						'focusable': 'false',
@@ -23667,10 +23720,7 @@
   				// Add Insert button to all rows
   				$button = $('<button>',{
   					'id': 'able-vts-button-insert-' + rowNum,
-  					'title': 'Insert row below',
   					'aria-label': 'Insert row before Row ' + rowNum
-  				}).on('click', function(el) {
-  					thisObj.onClickVtsActionButton(el.currentTarget);
   				});
   				$svg = $('<svg>',{
   					'focusable': 'false',
@@ -23701,10 +23751,7 @@
   				// Add Delete button to all rows
   				$button = $('<button>',{
   					'id': 'able-vts-button-delete-' + rowNum,
-  					'title': 'Delete row ',
   					'aria-label': 'Delete Row ' + rowNum
-  				}).on('click', function(el) {
-  					thisObj.onClickVtsActionButton(el.currentTarget);
   				});
   				$svg = $('<svg>',{
   					'focusable': 'false',
@@ -23760,6 +23807,60 @@
   			$thisButton.attr('aria-label',newLabel);
   		}
   	};
+
+  	AblePlayer.prototype.setupVtsTableEvents = function() {
+
+  		var thisObj = this;
+  		var kindOptions = ['captions','chapters','descriptions','subtitles'];
+  		var beforeEditing, editedCell, editedContent;
+
+  		// First, remove any existing delegated event handlers
+  		$('#able-vts').off('focus blur keydown', 'table td[contenteditable="true"]');
+  		$('#able-vts').off('click', 'table button');
+
+  		// Add event listeners for contenteditable cells using event delegation
+  		// This works for both existing and dynamically added cells
+  		$('#able-vts').on('focus', 'table td[contenteditable="true"]', function() {
+  			beforeEditing = $(this).text();
+  		}).on('blur', 'table td[contenteditable="true"]', function() {
+  			if (beforeEditing != $(this).text()) {
+  				editedCell = $(this).index();
+  				editedContent = $(this).text();
+  				if (editedCell === 1) {
+  					// do some simple spelling auto-correct
+  					if ($.inArray(editedContent,kindOptions) === -1) {
+  						// whatever user typed is not a valid kind
+  						// assume they correctly typed the first character
+  						if (editedContent.substring(0,1) === 's') {
+  							$(this).text('subtitles');
+  						} else if (editedContent.substring(0,1) === 'd') {
+  							$(this).text('descriptions');
+  						} else if (editedContent.substring(0,2) === 'ch') {
+  							$(this).text('chapters');
+  						} else {
+  							// whatever else they types, assume 'captions'
+  							$(this).text('captions');
+  						}
+  					}
+  				} else if (editedCell === 2 || editedCell === 3) {
+  					// start or end time
+  					// ensure proper formatting (with 3 decimal places)
+  					$(this).text(thisObj.formatTimestamp(editedContent));
+  				}
+  			}
+  		}).on('keydown', 'table td[contenteditable="true"]', function(e) {
+  			// don't allow keystrokes to trigger Able Player (or other) functions
+  			// while user is editing
+  			e.stopPropagation();
+  		});
+
+  		// Add event listeners for action buttons using event delegation
+  		// This works for both existing and dynamically added buttons
+  		$('#able-vts').on('click', 'table button', function(event) {
+  			thisObj.onClickVtsActionButton(event.currentTarget);
+  		});
+  	};
+
 
   	AblePlayer.prototype.getIconCredit = function() {
 
@@ -24648,6 +24749,7 @@
   					return token;
   				} else {
   					result.push(buffer);
+  					result.push(c);
   					tokenState = 'data';
   				}
   			} else if (tokenState === 'tag') {

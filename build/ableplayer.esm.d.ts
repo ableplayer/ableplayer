@@ -65,7 +65,7 @@ declare class AblePlayer {
     restoringAfterFullscreen: boolean;
     defaultSeekInterval: number;
     useFixedSeekInterval: boolean;
-    seekInterval: any;
+    seekInterval: number;
     showNowPlaying: boolean;
     testFallback: number | boolean;
     lang: any;

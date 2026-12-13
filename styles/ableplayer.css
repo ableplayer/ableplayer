@@ -336,7 +336,7 @@ video[data-able-player],
 
 .able-controller,
 .able-controller button {
-	color: var(--able-control-color);
+	color: var(--able-control-color) !important;
 }
 
 .able-controller .able-alert button {
@@ -358,8 +358,8 @@ video[data-able-player],
 .able-controller button,
 .able-controller button:not(:hover):not(:focus):not(:active) {
 	all: unset;
-	background: none;
-	background-color: none;
+	background: transparent;
+	background-color: transparent;
 	position: relative;
 	padding: 2px;
 	min-width: var(--able-base-control-size);
@@ -1232,6 +1232,16 @@ div.able-modal-dialog button:hover,
 	outline: 3px solid var(--able-hover-outline);
 	outline-offset: 0;
 	background-color: transparent;
+}
+
+.able-wrapper .able-window-toolbar select {
+	color: var(--able-control-background);
+	background-color: var(--able-control-color);
+}
+
+.able-wrapper .able-window-toolbar select:focus,
+.able-wrapper .able-window-toolbar select:hover {
+	background-color: var(--able-control-color);
 }
 
 .able-seekbar-head:focus,
