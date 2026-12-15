@@ -171,7 +171,7 @@ function addCaptionFunctions(AblePlayer) {
 		if ( this.speechEnabled && this.prefCaptionsSpeak == 1 ) {
 			announceText = new DOMParser().parseFromString( captionText, 'text/html' );
 			announcement = announceText.body.textContent || '';
-			availableTime = ( thisCaption ) ? nextCaption.start - cues[thisCaption].start : 0;
+			availableTime = ( thisCaption && nextCaption ) ? nextCaption.start - cues[thisCaption].start : 0;
 			rate = false, cueLength, estimatedTime;
 			if ( availableTime ) {
 				cueLength = announcement.trim().split(/\W+/).length;
