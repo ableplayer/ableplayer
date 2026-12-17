@@ -18,7 +18,8 @@ function AccessibleDialog( modalDiv, $returnElement, title, closeButtonLabel) {
 
 	var $closeButton = $('<button>',{
 			'class': 'modalCloseButton',
-			'aria-label': thisObj.closeButtonLabel
+			'aria-label': thisObj.closeButtonLabel,
+			'autofocus': true
 	});
 	AblePlayer.getSingleInstance().getIcon( $closeButton, 'close' );
 	$closeButton.on( 'keydown', function (e) {
@@ -34,21 +35,27 @@ function AccessibleDialog( modalDiv, $returnElement, title, closeButtonLabel) {
 	titleH1.text(title);
 	this.titleH1 = titleH1;
 
-	modal.attr({
+	// A new outer <dialog> provides top layer placement, role and modality;
+	// the original <div class="able-modal-dialog"> is preserved to minimize breaking changes
+	modal.wrap('<dialog class="able-dialog"></dialog>');
+	this.$dialog = modal.parent();
+	this.$dialog.attr({
 		'aria-labelledby': 'modalTitle-' + this.baseId,
 	});
+
+	// Capture the Dialog's native Cancel Event and route all close requests
+	// (also Escape and Android back) through hide().
+	this.$dialog.on( 'cancel', function (e) {
+		e.preventDefault();
+		thisObj.hide();
+	});
+
 	var modalHeader = $( '<div>', {
 		'class': 'able-modal-header'
 	});
 	modalHeader.prepend(titleH1);
 	modalHeader.prepend($closeButton);
 	modal.prepend(modalHeader);
-
-	modal.attr({
-		'aria-hidden': 'true',
-		'role': 'dialog',
-		'aria-modal': 'true'
-	});
 
 	modal.on( 'keydown', function (e) {
 		if (e.key === 'Escape') {
@@ -82,7 +89,6 @@ function AccessibleDialog( modalDiv, $returnElement, title, closeButtonLabel) {
 	});
 
 	if ( $( 'body' ).hasClass( 'able-modal-active' ) ) {
-		$( 'body > *') .not('.able-modal-overlay').not('.able-modal-dialog').removeAttr('inert');
 		$( 'body' ).removeClass( 'able-modal-active' );
 	}
 };
@@ -95,7 +101,7 @@ AccessibleDialog.prototype.show = function () {
 				'tabindex': '-1'
 		});
 		this.overlay = overlay;
-		$('body').append(overlay);
+		this.$dialog.append(overlay);
 
 		// Keep from moving focus out of dialog when clicking outside of it.
 		overlay.on('mousedown.accessibleModal', function (e) {
@@ -104,13 +110,14 @@ AccessibleDialog.prototype.show = function () {
 		});
 	}
 
-	$('body > *').not('.able-modal-overlay').not('.able-modal-dialog').attr('inert', true);
 	$( 'body' ).addClass( 'able-modal-active' );
 
 	this.overlay.css('display', 'block');
 	this.modal.css('display', 'block');
+	if (!this.$dialog[0].open) {
+		this.$dialog[0].showModal();
+	}
 	this.modal.attr({
-		'aria-hidden': 'false',
 		'tabindex': '-1'
 	});
 
@@ -130,8 +137,9 @@ AccessibleDialog.prototype.hide = function () {
 		this.overlay.css('display', 'none');
 	}
 	this.modal.css('display', 'none');
-	this.modal.attr('aria-hidden', 'true');
-	$('body > *').not('.able-modal-overlay').not('.able-modal-dialog').removeAttr('inert');
+	if (this.$dialog[0].open) {
+		this.$dialog[0].close();
+	}
 	$( 'body' ).removeClass( 'able-modal-active' );
 
 	this.focusedElementBeforeModal.trigger('focus');
