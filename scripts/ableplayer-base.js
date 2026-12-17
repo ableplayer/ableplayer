@@ -559,6 +559,9 @@ class AblePlayer {
 			if (dialog.overlay) {
 				dialog.overlay.remove();
 			}
+			if (dialog.$dialog) {
+				dialog.$dialog.remove();
+			}
 		}
 
 		if (AblePlayer.ablePlayerInstances.size === 0 && AblePlayer.preferencesDialog) {
@@ -567,6 +570,9 @@ class AblePlayer {
 			}
 			if (AblePlayer.preferencesDialog.dialog && AblePlayer.preferencesDialog.dialog.overlay) {
 				AblePlayer.preferencesDialog.dialog.overlay.remove();
+			}
+			if (AblePlayer.preferencesDialog.dialog && AblePlayer.preferencesDialog.dialog.$dialog) {
+				AblePlayer.preferencesDialog.dialog.$dialog.remove();
 			}
 			AblePlayer.preferencesDialog = null;
 		}

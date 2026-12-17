@@ -1540,6 +1540,9 @@ function addBuildplayerFunctions(AblePlayer) {
 				this.$transcriptArea.remove();
 		}
 		$('.able-modal-dialog').remove();
+		$('dialog.able-dialog').remove();
+		// the shared preferences dialog was removed above; let getPreferencesDialog() rebuild it
+		AblePlayer.preferencesDialog = null;
 
 		// Remove caption and description wrappers
 		if (this.$captionsWrapper) {
