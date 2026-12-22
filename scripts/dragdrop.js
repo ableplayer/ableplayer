@@ -149,6 +149,11 @@ function addDragdropFunctions(AblePlayer) {
 		// handle button key activation and click separately
 		$newButton.on('keydown', function (e) {
 
+			// Leave Tab and Shift+Tab to the browser outside of window dragging.
+			if (e.key === 'Tab' && !thisObj.dragging) {
+				return;
+			}
+
 			if (thisObj.focusNotClick) {
 				return false;
 			}
