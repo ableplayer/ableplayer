@@ -492,7 +492,7 @@ function addControlFunctions(AblePlayer) {
 		// duration is expressed as sss.xxx
 		// elapsed is expressed as sss.xxx
 
-		var thisObj, textByState, volumeStatus, timestamp,  captionsCount, newTop,	statusBarWidthBreakpoint;
+		var thisObj, textByState, volumeStatus, timestamp,  captionsCount, statusBarWidthBreakpoint;
 
 		thisObj = this;
 		// wait until new source has loaded before refreshing controls
@@ -681,35 +681,21 @@ function addControlFunctions(AblePlayer) {
 			}
 		}
 
-		if (context === 'transcript' || context == 'init'){
+		if (this.transcriptType && (context === 'transcript' || context === 'init')) {
+			this.$autoScrollTranscriptCheckbox.prop('checked', this.autoScrollTranscript);
+		}
 
-			if (this.transcriptType) {
-				// Sync checkbox and autoScrollTranscript with user preference
-				if (this.prefAutoScrollTranscript === 1) {
-					this.autoScrollTranscript = true;
-					this.$autoScrollTranscriptCheckbox.prop('checked',true);
-				} else {
-					this.autoScrollTranscript = false;
-					this.$autoScrollTranscriptCheckbox.prop('checked',false);
-				}
-
-				// If transcript locked, scroll transcript to current highlight location.
-				if (this.autoScrollTranscript && this.currentHighlight) {
-					newTop = Math.floor(this.$transcriptDiv.scrollTop() +
-						$(this.currentHighlight).position().top -
-						(this.$transcriptDiv.height() / 2) +
-						($(this.currentHighlight).height() / 2));
-					if (newTop !== Math.floor(this.$transcriptDiv.scrollTop())) {
-						// Set a flag to ignore the coming scroll event.
-						// there's no other way I know of to differentiate programmatic and user-initiated scroll events.
-						this.scrollingTranscript = true;
-						// only scroll once after moving a highlight
-						if (this.movingHighlight) {
-							this.$transcriptDiv.scrollTop(newTop);
-							this.movingHighlight = false;
-						}
-					}
-				}
+		// Playback refreshes the timeline. Only measure a new highlight or a newly locked transcript.
+		if (this.transcriptType && (this.movingHighlight || context === 'transcript')) {
+			this.movingHighlight = false;
+			if (this.autoScrollTranscript && this.currentHighlight && this.$transcriptDiv.is(':visible')) {
+				const pane = this.$transcriptDiv[0];
+				// An author-supplied transcript can have positioned elements between the cue and pane.
+				const frame = pane.getBoundingClientRect();
+				const cue = this.currentHighlight[0].getBoundingClientRect();
+				pane.scrollTop = Math.round(pane.scrollTop + cue.top - frame.top + (cue.height - frame.height) / 2);
+				// Moving the highlight can also change the scroll range. Remember the clamped position.
+				this.transcriptScrollTarget = pane.scrollTop;
 			}
 		}
 
@@ -1220,6 +1206,7 @@ function addControlFunctions(AblePlayer) {
 				);
 				this.$transcriptArea.show();
 			}
+			this.refreshControls('transcript');
 		}
 		this.updatePreferences('prefTranscript');
 	};

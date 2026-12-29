@@ -328,6 +328,51 @@ test("clicking a transcript line seeks to that line and plays", async ({ page })
   expect(t).toBeLessThan(start + 3);
 });
 
+test("Auto scroll follows the highlighted transcript cue only when checked", async ({ page }) => {
+  await btn(page, "transcript").click();
+  const pane = page.locator(".able-transcript");
+  const auto = page.getByRole("checkbox", { name: "Auto scroll" });
+  const captions = pane.locator(".able-transcript-caption");
+  const scrollTop = () => pane.evaluate((el) => el.scrollTop);
+  await expect(auto).toBeChecked();
+  await expect(captions.first()).toBeVisible();
+
+  // Use the playback callback directly. Seeking or buffering also refreshes
+  // every control, masking a missed timeline update.
+  const duration = Number(await captions.last().getAttribute("data-end"));
+  async function updateTime(cue) {
+    await cue.evaluate((el, duration) => {
+      const time = (Number(el.dataset.start) + Number(el.dataset.end)) / 2;
+      window.AblePlayer.getSingleInstance().onMediaUpdateTime(duration, time);
+    }, duration);
+    await expect(cue).toHaveClass(/able-highlight/);
+  }
+
+  const middle = captions.nth(Math.floor((await captions.count()) / 2));
+  await updateTime(middle);
+  await expect.poll(() => middle.evaluate((cue) => {
+    const frame = cue.closest(".able-transcript").getBoundingClientRect();
+    const line = cue.getBoundingClientRect();
+    return line.top >= frame.top && line.bottom <= frame.bottom;
+  })).toBe(true);
+
+  await auto.press("Space");
+  await expect(auto).not.toBeChecked();
+  const top = await scrollTop();
+  await updateTime(captions.first());
+  expect(await scrollTop()).toBe(top);
+  await auto.press("Space");
+  await expect(auto).toBeChecked();
+  await expect.poll(scrollTop).toBeLessThan(top);
+
+  // A manual scroll should leave the reader in control until they check Auto scroll again.
+  await pane.evaluate((el) => { el.scrollTop = el.clientHeight / 2; });
+  await expect(auto).not.toBeChecked();
+  const manual = await scrollTop();
+  await updateTime(middle);
+  expect(await scrollTop()).toBe(manual);
+});
+
 /* ---------- Chapters (video3), sign language (video5), playlist (playlist2) ---------- */
 
 async function openDemo(page, name) {
