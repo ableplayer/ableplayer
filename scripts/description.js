@@ -380,6 +380,11 @@ function addDescriptionFunctions(AblePlayer) {
 				return;
 			}
 			if (this.playerCreated) {
+				if (this.startedPlaying || this.elapsed > 0) {
+					// Autoplay only applies to the first load. If the attribute stays, the browser starts the
+					// new source from 0 as soon as it loads, before onMediaNewSourceLoad() can seek to swapTime.
+					this.media.removeAttribute('autoplay');
+				}
 				// delete old player, then recreate it with new source & tracks
 				this.deletePlayer('swap-desc-html');
 				this.recreatePlayer().then(function() {

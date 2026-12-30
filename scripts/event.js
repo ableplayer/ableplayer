@@ -126,7 +126,10 @@ function addEventFunctions(AblePlayer) {
 						// seeking hasn't started yet
 						// first, determine whether it's possible
 						if (this.hasDescTracks) {
-							// do nothing. Unable to seek ahead if there are descTracks
+							// Unable to seek ahead if there are descTracks. Resume from the start.
+							if (this.okToPlay) {
+								this.playMedia();
+							}
 							loadIsComplete = true;
 						} else if (this.durationsAreCloseEnough(this.duration,this.prevDuration)) {
 							// durations of two sources are close enough to making seek ahead in new source ok
@@ -134,6 +137,9 @@ function addEventFunctions(AblePlayer) {
 							this.seekTo(this.swapTime);
 						} else {
 							// durations of two sources are too dissimilar to support seeking ahead to swapTime.
+							if (this.okToPlay) {
+								this.playMedia();
+							}
 							loadIsComplete = true;
 						}
 					}
