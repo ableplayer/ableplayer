@@ -282,8 +282,21 @@ test("transcript button opens the transcript and moves focus into it", async ({ 
     .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest(".able-transcript-area"))))
     .toBe(true);
 
+  const windowOptions = area.locator("button.able-button-handler-preferences");
+  const autoScroll = area.locator('input[id^="autoscroll-transcript-checkbox-"]');
+  await expect(windowOptions).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(autoScroll).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(windowOptions).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect
+    .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest(".able-transcript-area"))))
+    .toBe(false);
+  await windowOptions.focus();
+
   // The window menu moves focus between Move / Resize / Close. Able Player
-  // ignores keys on the window button for ~100ms after it takes focus.
+  // ignores activation keys on the window button for ~100ms after it takes focus.
   await page.waitForTimeout(250);
   await page.keyboard.press("Enter");
   const windowItems = page.locator('.able-popup[id$="-transcript-window-menu"] > li');
@@ -292,6 +305,10 @@ test("transcript button opens the transcript and moves focus into it", async ({ 
   await expect(windowItems.nth(1)).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(windowItems.nth(2)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(windowOptions).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(autoScroll).toBeFocused();
 });
 
 test("fullscreen toggles on and off without losing focus", async ({ page }) => {
