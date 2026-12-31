@@ -416,9 +416,10 @@ function addDescriptionFunctions(AblePlayer) {
 				return;
 			}
 			this.recreatePlayer().then(function() {
-				// nothing to do here
-				// next steps occur when youtube onReady event fires
+				// playback resumes when youtube onReady event fires
 				// see youtube.js > finalizeYoutubeInit()
+				// focus has to wait until now, since onReady fires before the controls are rebuilt
+				thisObj.restoreFocus();
 			});
 		} else if (this.player === 'vimeo') {
 			if (this.usingDescribedVersion()) {

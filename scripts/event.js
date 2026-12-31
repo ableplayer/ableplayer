@@ -228,7 +228,8 @@ function addEventFunctions(AblePlayer) {
 		var classList, mediaParent;
 
 		if ( this.focusedElement && null !== this.activeMedia ) {
-			mediaParent = document.getElementById(this.activeMedia).closest( '.able' );
+			// YouTube and Vimeo remove the media element, so it can't be used to find the player
+			mediaParent = this.$ableDiv[0];
 			if ( ( this.focusedElement.tagName === 'BUTTON' ) ) {
 				classList = this.focusedElement.getAttribute('class');
 				classList = ( typeof classList === 'string' ) ? classList.split(/\s+/) : [];

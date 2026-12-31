@@ -95,7 +95,6 @@ function addYoutubeFunctions(AblePlayer) {
 					if (thisObj.swappingSrc) {
 						// swap is now complete
 						thisObj.swappingSrc = false;
-						thisObj.restoreFocus();
 						thisObj.cueingPlaylistItem = false;
 						if (thisObj.playing || thisObj.okToPlay) {
 							// resume playing
