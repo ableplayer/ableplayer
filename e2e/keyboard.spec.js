@@ -610,3 +610,21 @@ test.describe("keyboard shortcuts: multiple players (multi3)", () => {
     expect([await playerState(page, 0), await playerState(page, 1)]).toEqual(before);
   });
 });
+
+test("fullscreen retains keyboard focus while video plays past the controls timeout", async ({ page }) => {
+  await btn(page, "play").press("Enter");
+  const video = page.locator("#video1");
+  await expect.poll(() => video.evaluate(el => el.currentTime)).toBeGreaterThan(0);
+
+  const fs = btn(page, "fullscreen");
+  await fs.press("Enter");
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+
+  // Allow both the five-second inactivity timer and the two-second fade to finish.
+  await page.waitForTimeout(7500);
+  await expect(fs).toBeFocused();
+  await expect(fs).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  await expect(fs).toBeFocused();
+});

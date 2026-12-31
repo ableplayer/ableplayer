@@ -932,7 +932,8 @@ span.able-modkey {
 	position: absolute;
 }
 
-.fade-out {
+/* Keep focused controls visible during fullscreen and inactivity fades. */
+.fade-out:not(:focus-within) {
 	visibility: hidden;
 	opacity: 0;
 	transition: visibility 0s 2s, opacity 2s linear;
