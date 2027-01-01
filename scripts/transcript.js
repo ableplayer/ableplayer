@@ -141,11 +141,12 @@ function addTranscriptFunctions(AblePlayer) {
       function (e) {
         // Propagation is stopped in transcript click handler, so clicks are on the scrollbar
         // or outside of a clickable span.
-        if (!thisObj.scrollingTranscript) {
-          thisObj.autoScrollTranscript = false;
-          thisObj.refreshControls("transcript");
+        if (e.type === "scroll" && this.scrollTop === thisObj.transcriptScrollTarget) {
+          return;
         }
-        thisObj.scrollingTranscript = false;
+        thisObj.transcriptScrollTarget = null;
+        thisObj.autoScrollTranscript = false;
+        thisObj.refreshControls("transcript");
       }
     );
 

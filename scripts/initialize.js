@@ -240,9 +240,6 @@ import DOMPurify from 'dompurify';
 		promise = deferred.promise();
 
 		this.startedPlaying = false;
-		// TODO: Move this setting to preferences.
-		this.autoScrollTranscript = true;
-		//this.autoScrollTranscript = this.getPref(autoScrollTranscript); // (doesn't work)
 
 		// Bootstrap from this.media possibly being an ID or other selector.
 		this.$media = $(this.media).first();
@@ -470,6 +467,8 @@ import DOMPurify from 'dompurify';
 		if (!this.playerCreated) {
 			// only call these functions once
 			this.loadCurrentPreferences();
+			// Scrolling manually can suspend tracking without changing the saved preference.
+			this.autoScrollTranscript = this.prefAutoScrollTranscript === 1;
 			this.injectPlayerCode();
 			this.resizePlayer(this.media.videoWidth,this.media.videoHeight);
 		}
