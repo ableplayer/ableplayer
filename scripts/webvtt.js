@@ -159,9 +159,8 @@ import $ from 'jquery';
 		var next = nextSpaceOrNewline(state.text);
 		var pair = cut(state, next);
 		var colon = pair.indexOf(':');
-		if (colon === -1) {
-			state.error = 'Missing colon.';
-			return;
+		if (colon <= 0 || colon === pair.length - 1) {
+			return null; // The spec says to ignore settings without a name or a value.
 		} else {
 			var pairName = pair.substring(0, colon);
 			var pairValue = pair.substring(colon + 1);
@@ -174,14 +173,36 @@ import $ from 'jquery';
 			var nextLine = peekLine(state);
 			// If NOTE is not on a line all its own, it must be followed by a space or tab.
 			if (nextLine.indexOf('NOTE') === 0 && ((nextLine.length === 4) || (nextLine[4] === ' ') || (nextLine[4] === '\t'))) {
-				actList(state, [eatComment, eatEmptyLines]);
+				parseBlock(state, eatComment);
 			} else if (nextLine.trim().length === 0 && state.text.length > 0) {
 				act(state, eatEmptyLines);
 			} else if (nextLine.trim().length > 0) {
-				act(state, parseCue);
+				parseBlock(state, parseCue);
 			} else {
 				// Everythings parsed!
 				return;
+			}
+		}
+	}
+
+	// Parses one cue or comment. If it's invalid, logs a warning and skips to the next blank line
+	// or cue timing, so that the cues after it are kept.
+	function parseBlock(state, parser) {
+		try {
+			act(state, parser);
+		}
+		catch (err) {
+			console.warn('Skipped invalid WebVTT block: ' + state.src + '\nLine: ' + state.line + ', Column: ' + state.column + '\n' + err);
+			state.error = null;
+			// A cue timing in a comment is part of the comment, otherwise it starts the next cue.
+			var isComment = (parser === eatComment);
+			if (!isComment) {
+				cutLine(state); // The rest of the line with the error.
+			}
+			var nextLine = peekLine(state);
+			while (nextLine.trim().length > 0 && (isComment || nextLine.indexOf('-->') === -1)) {
+				cutLine(state);
+				nextLine = peekLine(state);
 			}
 		}
 	}
@@ -244,7 +265,9 @@ import $ from 'jquery';
 		var cueSettings = {};
 		while (state.text.length > 0 && state.text[0] !== '\n') {
 			var keyValue = act(state, getSettingsKeyValue);
-			cueSettings[keyValue[0]] = keyValue[1];
+			if (keyValue) {
+				cueSettings[keyValue[0]] = keyValue[1];
+			}
 			act(state, eatSpacesOrTabs);
 		}
 		return cueSettings;

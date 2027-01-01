@@ -407,3 +407,55 @@ describe('parseWebVTT – ampersands in cue text', () => {
     expect(collectTagged(result.cues[0].components)).toBe('Q&<b>A</b>');
   });
 });
+
+describe('parseWebVTT – invalid blocks do not affect the cues after them', () => {
+  let warn;
+
+  beforeEach(() => {
+    warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    warn.mockRestore();
+  });
+
+  function parsedCues(block) {
+    const text = `WEBVTT
+
+00:00:01.000 --> 00:00:02.000
+First
+
+${block}
+
+00:00:05.000 --> 00:00:06.000
+Last
+`;
+    const player = new AblePlayer();
+    const result = player.parseWebVTT({ src: 'invalid.vtt', text });
+    return result.cues.map((cue) => collectText(cue.components).trim());
+  }
+
+  test.each([
+    ['a cue without duration', '00:00:03.000 --> 00:00:03.000\nBad\ncue'],
+    ['a cue that ends before it starts', '2\n00:00:04.000 --> 00:00:03.000 align:start\nBad\ncue'],
+    ['a cue with a malformed start time', '00:00:3 --> 00:00:04.000\nBad\ncue'],
+    ['a cue with a malformed end time', '00:00:03.000 --> 00:00:4\nBad\ncue'],
+    ['a cue with a malformed arrow', '00:00:03.000 ---> 00:00:04.000\nBad\ncue'],
+    ['a timing line that starts with a space', ' 00:00:03.000 --> 00:00:04.000\nBad\ncue'],
+    ['a comment with an arrow on its first line', 'NOTE 00:00:03.000 --> 00:00:04.000'],
+    ['a commented out cue', 'NOTE\n00:00:03.000 --> 00:00:04.000\nBad\ncue'],
+  ])('skips %s', (name, block) => {
+    expect(parsedCues(block)).toEqual(['First', 'Last']);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  test('keeps a cue that follows an invalid cue without a blank line', () => {
+    const block = '00:00:03.000 --> 00:00:03.000\nBad\n00:00:03.000 --> 00:00:04.000\nMiddle';
+    expect(parsedCues(block)).toEqual(['First', 'Middle', 'Last']);
+  });
+
+  test('ignores a cue setting without a colon', () => {
+    expect(parsedCues('00:00:03.000 --> 00:00:04.000 align: center\nMiddle')).toEqual(['First', 'Middle', 'Last']);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
